@@ -822,18 +822,11 @@ const SCRAMJET_FILES = {
 const BAREMUX_WORKER_URL = new URL("baremux/worker.js", BASE_URL).href;
 const LIBCURL_TRANSPORT_URL = new URL("libcurl/index.mjs", BASE_URL).href;
 
-// The Wisp backend lives on Render, not on GitHub Pages.
-const RENDER_BACKEND = "https://movium-2.onrender.com";
+// The Wisp backend runs on Cloudflare.
 const IS_LOCAL = ["localhost", "127.0.0.1"].includes(location.hostname);
 const WISP_URL = IS_LOCAL
     ? "ws://" + location.hostname + ":8080/wisp/"
-    : "wss://movium-2.onrender.com/wisp/";
-
-// Render's free tier sleeps when idle. Poke it early so it is awake by the
-// time someone presses "Watch".
-if (!IS_LOCAL) {
-    fetch(RENDER_BACKEND + "/", { mode: "no-cors" }).catch(() => {});
-}
+    : "wss://movium-2.sawkrause.workers.dev/";
 
 let scramjet = null;
 let connection = null;
