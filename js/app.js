@@ -1,3 +1,4 @@
+
 "use strict";
 
 /* ELEMENTS */
@@ -149,8 +150,6 @@ async function loadMovies() {
         renderMovies(movies);
         renderLibrary();
 
-        // Documentaries load separately so a problem with that file can
-        // never break the movies.
         await loadDocumentaries();
 
     } catch (error) {
@@ -180,7 +179,6 @@ async function loadDocumentaries() {
         const data = await response.json();
         const list = Array.isArray(data.documentaries) ? data.documentaries : [];
 
-        // The "doc-" prefix keeps library ids from clashing with movie ids.
         documentaries = list.map(doc => ({
             ...doc,
             id: "doc-" + getMovieId(doc),
@@ -252,8 +250,6 @@ function renderFeaturedTitle(movie) {
         return;
     }
 
-    // Title image instead of plain text. Falls back to the text title
-    // if the image can't be loaded.
     const img = document.createElement("img");
 
     img.className = "featured-logo";
@@ -318,11 +314,9 @@ function showFeatured(index, animate = true) {
 }
 
 function renderFeaturedDots() {
-    // Rebuilding the dots restarts the fill animation from empty.
     featuredDots.innerHTML = "";
     featuredDots.style.setProperty("--featured-ms", FEATURED_INTERVAL_MS + "ms");
 
-    // No dots needed if there's only one featured movie.
     if (featuredList.length < 2) return;
 
     featuredList.forEach((movie, i) => {
@@ -341,14 +335,13 @@ function renderFeaturedDots() {
     });
 }
 
-// When the active dot finishes filling, go to the next featured movie.
 featuredDots.addEventListener("animationend", event => {
     if (event.animationName === "featuredFill") {
         showFeatured(featuredIndex + 1);
     }
 });
 
-/* MOVIE ORDER: everything A-Z (the featured carousel sits above the grid) */
+/* MOVIE ORDER */
 
 function byTitle(a, b) {
     return (a.title || "").localeCompare(b.title || "", undefined, {
@@ -373,7 +366,6 @@ function createMovieCard(movie) {
     if (movie.cover) {
         poster.appendChild(makeImage(movie.cover, movie.title));
     } else {
-        // No cover image yet: show the title on a plain poster.
         const fallback = document.createElement("span");
 
         fallback.className = "poster-fallback";
@@ -391,8 +383,6 @@ function createMovieCard(movie) {
         poster.appendChild(rating);
     }
 
-    // Movie title
-
     const title = document.createElement("span");
     title.className = "movie-title";
     title.textContent = movie.title || "Untitled";
@@ -407,7 +397,6 @@ function createMovieCard(movie) {
         showDetails(movie);
     });
 
-    // The cover tilts toward the mouse as it moves; the text stays put.
     const MAX_TILT = 14;
 
     card.addEventListener("mousemove", event => {
@@ -459,7 +448,6 @@ function renderDocumentaries(list) {
     documentaryEmpty.hidden = list.length !== 0;
 
     if (!list.length && !documentaries.length) {
-        // Still loading (or failed; loadDocumentaries sets its own message).
         documentaryEmpty.hidden = true;
     }
 
@@ -544,7 +532,6 @@ function showDetails(movie) {
     selectedMovie = movie;
 
     if (!detailsScreen.hidden) {
-        // Keep the original page when opening another movie.
     } else {
         previousPage = currentPage;
     }
@@ -576,7 +563,6 @@ function showDetails(movie) {
 
     detailsDirector.textContent = movie.director || "Unknown";
 
-    // Documentaries show the narrator + country and have no cast list.
     const isDoc = movie.isDocumentary === true;
 
     detailsDirectorLabel.textContent =
@@ -606,7 +592,6 @@ function showDetails(movie) {
     window.scrollTo(0, 0);
 }
 
-// Shows the cover image, or a plain title poster when there isn't one.
 function showDetailsCover(movie) {
     const old = document.getElementById("details-cover-fallback");
     if (old) old.remove();
@@ -783,7 +768,6 @@ document.getElementById("details-watch")
 /* SEARCH */
 
 movieSearch.addEventListener("input", () => {
-    // On the Documentaries tab the search filters documentaries.
     if (currentPage === "documentaries") {
         showDocumentaries();
         return;
@@ -801,12 +785,6 @@ movieSearch.addEventListener("input", () => {
 
 /* SCRAMJET PLAYER */
 
-/*
- * The frontend is hosted on GitHub Pages in a sub-directory
- * (https://<user>.github.io/Movium-2/), so every asset path is resolved
- * relative to this page and never from the domain root. BASE_PATH is
- * "/Movium-2/" on GitHub Pages and "/" when the site is served from a root.
- */
 const BASE_URL = new URL("./", location.href);
 const BASE_PATH = BASE_URL.pathname;
 
@@ -817,16 +795,14 @@ const SCRAMJET_FILES = {
     sync: BASE_PATH + "scram/scramjet.sync.js"
 };
 
-// BareMux runs the transport inside a SharedWorker, which resolves module
-// paths against the worker's own URL, so these must be full URLs.
 const BAREMUX_WORKER_URL = new URL("baremux/worker.js", BASE_URL).href;
 const LIBCURL_TRANSPORT_URL = new URL("libcurl/index.mjs", BASE_URL).href;
 
-// The Wisp backend runs on Cloudflare.
 const IS_LOCAL = ["localhost", "127.0.0.1"].includes(location.hostname);
+
 const WISP_URL = IS_LOCAL
     ? "ws://" + location.hostname + ":8080/wisp/"
-    : "wss://movium-2.sawkrause.workers.dev/";
+    : "wss://worker-wisp-server.sawkrause.workers.dev/";
 
 let scramjet = null;
 let connection = null;
@@ -860,13 +836,8 @@ function setupScramjet() {
                 files: SCRAMJET_FILES
             });
 
-            // init() creates the "$scramjet" IndexedDB and stores the config
-            // in it. It has to run BEFORE the service worker starts: the
-            // worker opens that database on its first request and would
-            // otherwise create it empty.
             await scramjet.init();
 
-            // The service worker must be active before Scramjet is used.
             await registerSW();
 
             connection = new BareMux.BareMuxConnection(BAREMUX_WORKER_URL);
@@ -907,13 +878,12 @@ async function loadInPlayer(url) {
 
 function destroyPlayerFrame() {
     if (frame) {
-        // Removing the iframe also stops the video and its audio.
         frame.frame.remove();
         frame = null;
     }
 }
 
-/* PLAYER BACK BUTTON (hides after 2 seconds without mouse movement) */
+/* PLAYER BACK BUTTON */
 
 const BACK_BUTTON_IDLE_MS = 2000;
 
@@ -930,22 +900,12 @@ function showBackButton() {
 }
 
 function hideBackButton() {
-    // Keep the button on screen while an error message is shown.
     if (!playerError.hidden) return;
 
     playerBack.classList.add("idle");
-
-    // A small invisible corner area wakes the button back up, because the
-    // browser sends no mouse events to the parent page while the pointer is
-    // over the movie frame.
     playerHotzone.hidden = false;
 }
 
-/*
- * The movie runs inside an iframe, which swallows mouse events. The proxied
- * frame is same-origin with this page, so listen for movement inside it (and
- * any nested frames). Frames that cannot be read are skipped.
- */
 function bindFrameActivity() {
     if (!frame) return;
 
@@ -970,7 +930,6 @@ function bindFrameActivity() {
                 visit(win.frames[i], depth + 1);
             }
         } catch {
-            // Cross-origin frame: its events cannot be observed.
         }
     };
 
